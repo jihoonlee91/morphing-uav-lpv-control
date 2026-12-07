@@ -53,8 +53,11 @@ dirtyflag =get_param('gtm_design','Dirty');
 inlineflag=get_param('gtm_design','InlineParams');
 set_param('gtm_design','InlineParams','off');
 
-% Grab state names
-[tmp1,tmp2,Statename]=gtm_design;
+% Grab state names. Calling the model with no arguments no longer returns
+% [sizes,x0,StateNames] in recent MATLAB releases (R2024b: "Too many output
+% arguments"), so compile and terminate it explicitly, as trimgtm.m does.
+[tmp1,tmp2,Statename]=gtm_design([],[],[],'compile');
+gtm_design([],[],[],'term');
 
 % Get index for Equations of Motion states
 EOM =find(strcmp(Statename,['gtm_design/GTM_T2/EOM/Integrator'])==1);
