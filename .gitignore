@@ -10,3 +10,8 @@ GTM_DesignSim-master/K_lon_lpv.mat
 GTM_DesignSim-master/Linearization.mat
 GTM_DesignSim-master/Trim.mat
 *.autosave
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/

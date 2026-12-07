@@ -1,0 +1,6 @@
+# Python checks of the saved MATLAB design (see verification/README.md)
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+mat-io>=1.0.2,<2
+pytest>=8
