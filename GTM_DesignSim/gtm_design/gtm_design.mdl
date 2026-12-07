@@ -6614,8 +6614,12 @@ Jrbar = [ Jlbar(1,1) -Jlbar(1,2)  Jlbar(1,3);
           Jlbar(3,1) -Jlbar(3,2)  Jlbar(3,3)];
 temp6 = rlbar-rcmbar;
 temp7 = rrbar-rcmbar;
+% Body inertia about its own CG: remove its parallel-axis term too, otherwise
+% it is counted twice and dinertia is nonzero at eta = [0 0].
+% (The tips&apos; own inertias Jlbar/Jrbar cancel in dJ because the tips only translate.)
 Jbbar = Jbar-Jlbar-ml*(trace((temp6)*(temp6).&apos;)*eye(3)-(temp6)*(temp6).&apos;)...
-            -Jrbar-mr*(trace((temp7)*(temp7).&apos;)*eye(3)-(temp7)*(temp7).&apos;);
+            -Jrbar-mr*(trace((temp7)*(temp7).&apos;)*eye(3)-(temp7)*(temp7).&apos;)...
+            -mb*(trace(temp2*temp2.&apos;)*eye(3)-temp2*temp2.&apos;);
 temp8 = rl-rcm;
 temp9 = rb-rcm;
 temp0 = rr-rcm;
