@@ -40,8 +40,9 @@ mr = ml;
 mb = m-ml-mr;
 
 % Each tip slides along the swept, dihedral wing, so its x shift uses the
-% leading-edge sweep, as in the wing-tip CM equation of the Sensors 2023 paper
-% and the dissertation. The 2022 code used tan(Gamma) in x by mistake.
+% leading-edge sweep, as in the wing-tip CM equation of the papers (Eq. (24)
+% of the Sensors 2023 paper, Eq. (3.24) of the dissertation). The 2022 code,
+% which produced the saved design in data/, used tan(Gamma) in x.
 drl = -(etal/25)*[b*tan(Lambda)/8;  b/8; b*tan(Gamma)/(8*cos(Lambda))]; % 3 by 1
 drr = -(etar/25)*[b*tan(Lambda)/8; -b/8; b*tan(Gamma)/(8*cos(Lambda))]; % 3 by 1
 drcm = (ml/m)*drl+(mr/m)*drr;

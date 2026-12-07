@@ -2,7 +2,7 @@
 
 * :func:`morphing_effect` ports ``mfiles/morphing_effect.m`` (the same code is
   embedded in the ``MorphingEffectsInertia`` block of ``gtm_design.mdl``);
-  ``corrected=False`` reproduces the published version line for line.
+  ``corrected=False`` reproduces the 2022 version (the saved design) line for line.
 * :func:`lateral_input_columns` estimates the lateral-directional control
   derivatives of left/right span morphing (and of the spoilers, as a check)
   from the aerodynamic database, the mass model, and rigid-body kinematics.
@@ -51,14 +51,18 @@ def _parallel_axis(m: float, r: np.ndarray) -> np.ndarray:
     return m * (r @ r * np.eye(3) - np.outer(r, r))
 
 
-def tip_displacements(eta_l: float, eta_r: float) -> tuple[np.ndarray, np.ndarray]:
+def tip_displacements(eta_l: float, eta_r: float, x_angle: float = SWEEP) -> tuple[np.ndarray, np.ndarray]:
     """Displacement of the left/right tip segments (ft) as coded in morphing_effect.m.
 
     eta is in percent of the semi-span b/2 (eta = -25 retracts the tip by b/8).
+    The x shift uses tan(x_angle): the leading-edge sweep, as in the papers and
+    the current code; the 2022 code (saved design) used the dihedral,
+    ``x_angle=DIHEDRAL``.
     """
     b, gam, lam = SPAN, DIHEDRAL, SWEEP
-    drl = -(eta_l / 25) * np.array([b * np.tan(gam) / 8, b / 8, b * np.tan(gam) / (8 * np.cos(lam))])
-    drr = -(eta_r / 25) * np.array([b * np.tan(gam) / 8, -b / 8, b * np.tan(gam) / (8 * np.cos(lam))])
+    tx = np.tan(x_angle)
+    drl = -(eta_l / 25) * np.array([b * tx / 8, b / 8, b * np.tan(gam) / (8 * np.cos(lam))])
+    drr = -(eta_r / 25) * np.array([b * tx / 8, -b / 8, b * np.tan(gam) / (8 * np.cos(lam))])
     return drl, drr
 
 
@@ -99,15 +103,20 @@ def mass_model() -> MassModel:
     return MassModel(m, ml, mr, mb, rcm, rl, rr, rb, Jl, Jr, Jb)
 
 
-def morphing_effect(eta_l: float, eta_r: float, corrected: bool = False) -> tuple[np.ndarray, np.ndarray]:
+def morphing_effect(eta_l: float, eta_r: float, corrected: bool = False,
+                    x_angle: float | None = None) -> tuple[np.ndarray, np.ndarray]:
     """[dIxx dIyy dIzz dIxz dIyz dIxy] (slug-ft^2) and dCG (ft) for left/right morphing.
 
-    ``corrected=False`` follows morphing_effect.m exactly; ``corrected=True``
-    applies the fix described in docs/VERIFICATION.md (body inertia about its
-    own CG, positive-definite tip inertia).
+    ``corrected=False`` follows the 2022 morphing_effect.m (saved design)
+    exactly; ``corrected=True`` is the current code, with the fixes described in
+    docs/VERIFICATION.md (body inertia about its own CG, positive-definite tip
+    inertia, tip x shift along the sweep). ``x_angle`` overrides the angle of
+    the tip x shift (to separate the two fixes in the tests).
     """
     mm = mass_model()
-    drl, drr = tip_displacements(eta_l, eta_r)
+    if x_angle is None:
+        x_angle = SWEEP if corrected else DIHEDRAL
+    drl, drr = tip_displacements(eta_l, eta_r, x_angle)
     drcm = (mm.ml / mm.m) * drl + (mm.mr / mm.m) * drr
     rcm = mm.rcm + drcm
     rl, rr, rb = mm.rl + drl, mm.rr + drr, mm.rb
@@ -199,8 +208,9 @@ def lateral_input_columns(alpha_deg: float, tas_kt: float, alt_ft: float, eta_s:
     morph_l = -tip / 25  # left increment = (-eta_l/25) * dC6_tip
     morph_r = -(NEGATE_LATERAL * tip) / 25
     ml = -TIP_DWEIGHT_LB * LB2SLUG
-    drl, _ = tip_displacements(1.0, 0.0)
-    _, drr = tip_displacements(0.0, 1.0)
+    # Same mass model as the saved design's linearization (2022 code).
+    drl, _ = tip_displacements(1.0, 0.0, DIHEDRAL)
+    _, drr = tip_displacements(0.0, 1.0, DIHEDRAL)
     return {
         "spoiler_L": rates(spo_l),
         "spoiler_R": rates(spo_r),

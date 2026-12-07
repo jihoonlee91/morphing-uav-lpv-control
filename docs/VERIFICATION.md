@@ -106,8 +106,17 @@ corrected model in MATLAB CI.
 
 **What it means for the published results.** The saved design in `data/`
 and everything plotted from it predate this fix and are kept unchanged.
-Re-running `lpv_design.m` now synthesizes new lateral controllers; their
-gamma values and simulations have not been computed here (that needs MATLAB).
+Re-running `lpv_design.m` now synthesizes new lateral controllers; section 4
+gives their gamma values from a full MATLAB re-run (closed-loop simulations
+of the new design have not been run).
+
+**Sign convention.** The papers define eta_a = (eta_l - eta_r)/2; the
+`Morphing Mixer` in `gtm_design.mdl` uses the opposite sign
+(eta_l = eta_s - eta_a). Measured against the papers' convention, the saved
+column has the right roll sign and the wrong size; measured against the
+mixer, which is what the simulations fly, it has the wrong sign. Either way
+the design model and the simulation disagreed. The fix follows the mixer, so
+the code is consistent; the mixer itself is unchanged.
 
 ### 2.2 Body inertia counted twice in the morphing mass model
 
@@ -127,7 +136,28 @@ parallel-axis terms of the rigidly translated tips, which
 formula (the pre-fix code fails it). The offset is far below anything the
 simulations resolve.
 
-### 2.3 Smaller fixes
+### 2.3 Tip x shift used the dihedral angle
+
+**What was wrong.** `morphing_effect.m` (and its copy in `gtm_design.mdl`)
+moved each tip by -(eta/25) [b tan(Gamma)/8, +/-b/8,
+b tan(Gamma)/(8 cos(Lambda))], with dihedral Gamma = 5 deg and leading-edge
+sweep Lambda = 28.43 deg. The papers move the tip along the swept wing:
+the x component is b tan(Lambda)/8 (Eq. (24) of the *Sensors* 2023 paper,
+Eq. (3.24) of the dissertation). The code had tan(Gamma) in x.
+
+**Fix.** x component uses tan(Lambda) in both copies.
+`verification/tests/test_morphing_effect.py` and
+`verification/octave/morphing_effect_test.m` check the new geometry.
+
+**What it means for the published results.** At full retraction of one tip
+the CG moves 0.60 % MAC further forward than before. At full symmetric
+retraction the fore-aft CG travel is 1.42 % MAC with the papers' equation,
+against the 0.23 % MAC that both papers quote (nominal static margin
+3.01 % MAC); the 0.23 % comes from the 2022 code. The saved design was
+built with the 2022 code. Section 4 shows what changes when the design is
+re-run.
+
+### 2.4 Smaller fixes
 
 - `design_lat_autopilot.m` used `TD30ms` without defining it, so it only ran
   after another design script; it now defines the same 30 ms Pade delay.
@@ -145,12 +175,6 @@ is unchanged:
   a_z = V (A11 alpha + B1 delta_e). The kinematic relation
   a_z = V (alpha_dot - q) gives an extra V (A12 - 1) q term (the Z_q
   contribution); A12 is between 0.911 and 0.969 on the grid.
-- **Tip displacement geometry.** `morphing_effect.m` moves each tip by
-  -(eta/25) [b tan(Gamma)/8, +/-b/8, b tan(Gamma)/(8 cos(Lambda))] with
-  dihedral Gamma = 5 deg and sweep Lambda = 28.43 deg. For a tip sliding
-  along a swept span, the x component would involve tan(Lambda) rather than
-  tan(Gamma); at full retraction that changes the CG by about 0.6 % MAC per
-  side. The paper's definition could not be checked from this environment.
 - **Wing-tip data.** The GTM "25 % wing tip off" case (-0.81 lb, CG shift
   [0.148, 0.628, 0.032] in) implies a tip CG 3.69 ft from the centerline,
   outboard of the 3.42 ft semi-span, and an indefinite tip inertia. The
@@ -160,3 +184,62 @@ is unchanged:
   the implemented controller interpolates its state-space matrices
   multilinearly between them (LPVTools `ndLinInterp`). A certificate between
   grid points needs plant models there (a denser linearization in MATLAB).
+
+## 4. Full re-run with the corrected code (December 2026)
+
+`lpv_design.m` was re-run end to end (trim, linearization, H-infinity and
+LPV synthesis) in MATLAB R2024b with the code after sections 2.1-2.3, by
+`.github/workflows/redesign.yml`, and compared with the saved design by
+`verification/matlab/summarize_redesign.m`. Two cases separate the fixes:
+`tan_sweep` is the current code; `tan_dihedral` is the same code with the
+2022 tip x shift (so it changes only the eta_a column and the inertia
+offset).
+
+LPV gamma (`lpvsyn`, with MinGamma in brackets) and the largest frozen norm
+of the saved LPV controller on the new design plants (what the saved design
+meets once the model is right):
+
+| Loop | saved design | re-run, `tan_dihedral` | re-run, `tan_sweep` (current) | saved LPV controller on the `tan_sweep` plants |
+|---|---|---|---|---|
+| `lon2` | 2.1505 [1.9387] | 2.1057 [1.9363] | 2.0382 [1.9271] | 1.808 |
+| `lat3` | 0.50003 [0.49999] | 0.49997 [0.49997] | 0.50000 [0.49998] | 0.707 |
+| `lon5` | 2.2445 [1.8750] | 2.2414 [1.8727] | 3.9824 [3.3343] | 1.476 |
+| `lat4` | 1.0833 [0.90955] | 1.0048 [0.84258] | 1.0199 [0.85647] | 1.359 |
+
+All 4 x 63 frozen closed loops are stable in both cases, for the new LPV
+controllers, the new pointwise H-infinity controllers, and the saved
+controllers on the new plants. The pointwise H-infinity norms move by less
+than 0.002.
+
+- **Lateral loops.** With the corrected eta_a column the re-designed LPV
+  controllers meet their gamma (largest frozen norm 0.500 for `lat3`, 0.874
+  for `lat4`), while the saved ones exceed it (0.707 against 0.500; 1.359
+  against 1.083). This confirms in MATLAB the estimate of section 2.1
+  (0.618 and 1.339), and the new gamma values are close to the saved ones:
+  the lateral performance level of the papers is reachable with the correct
+  model.
+- **Longitudinal loops.** The `lon2` gamma changes by a few percent between
+  runs even when the longitudinal model is practically unchanged
+  (`tan_dihedral`: trim identical, inertia offset only), which is the
+  run-to-run spread of `lpvsyn`. With the papers' tip geometry the trim
+  moves slightly (angle of attack up to 0.05 deg, elevator up to 0.32 deg,
+  throttle up to 0.32 %).
+- **`lon5` gamma rises from 2.24 to 3.98, but the controller problem does
+  not get that much harder.** The saved design's constant X, Y satisfy the
+  `lpvsyn` LMIs on the new `lon5` plants down to gamma = 2.451 (checked with
+  `verification/gtmlpv/lpvlmi.py`, as in section 1), so a gamma of 2.451 is
+  attainable and the re-run's MinGamma of 3.33 is an `lpvsyn` optimization
+  result, not a property of the plant. The saved autopilot on the new plants
+  keeps a frozen norm of 1.476, below its own gamma.
+  The rise comes with the larger CG travel of section 2.3 (`tan_dihedral`
+  leaves `lon5` at 2.24). A controller with gamma 2.451 can be built from
+  the saved X, Y on the new plants; that has not been done here.
+
+What this changes in the published results: the lateral LPV guarantees of
+the saved design held for the design model, not for the morphing channel as
+simulated (section 2.1); a design with the correct model reaches the same
+gamma level. The longitudinal gamma values move by a few percent, apart from
+the `lon5` optimization result above. The papers'
+statement of a 0.23 % MAC CG travel should read 1.42 % MAC with their own
+tip equation (section 2.3). The simulations of the papers have not been
+re-run with the new design.

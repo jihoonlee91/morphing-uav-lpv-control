@@ -2,14 +2,12 @@ name: Redesign (MATLAB)
 
 # Re-runs the full design (trim -> linearize -> H-infinity and LPV synthesis,
 # GTM_DesignSim/gtm_design/lpv_design.m) with the current code and compares it
-# with the saved December 2022 design in data/. Manual: it takes much longer
-# than the smoke test. Results are uploaded as an artifact; nothing is
-# committed.
+# with the saved December 2022 design in data/. Manual only: it takes 15-25
+# minutes per case. Results are uploaded as artifacts; nothing is committed.
+# The December 2026 run and its numbers: docs/VERIFICATION.md, section 4.
 
 on:
   workflow_dispatch:
-  push:
-    branches: [redesign-1207]
 
 permissions:
   contents: read

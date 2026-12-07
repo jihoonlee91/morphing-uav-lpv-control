@@ -41,8 +41,8 @@ end
 %! rb = (m*rcm0 - ml*rl0 - mr*rr0)/mb;
 %! S = @(mass, r) mass*((r.'*r)*eye (3) - r*r.');
 %! for eta = [-25 -5; -12.5 -12.5; 0 -20; -3 -17].'
-%!   drl = -(eta(1)/25)*[b*tan(Gamma)/8;  b/8; b*tan(Gamma)/(8*cos(Lambda))];
-%!   drr = -(eta(2)/25)*[b*tan(Gamma)/8; -b/8; b*tan(Gamma)/(8*cos(Lambda))];
+%!   drl = -(eta(1)/25)*[b*tan(Lambda)/8;  b/8; b*tan(Gamma)/(8*cos(Lambda))];   # x along the sweep, as in the papers
+%!   drr = -(eta(2)/25)*[b*tan(Lambda)/8; -b/8; b*tan(Gamma)/(8*cos(Lambda))];
 %!   rl = rl0 + drl;  rr = rr0 + drr;
 %!   rcm = (ml*rl + mr*rr + mb*rb)/m;
 %!   dJ = S(ml, rl - rcm) - S(ml, rl0 - rcm0) + S(mr, rr - rcm) - S(mr, rr0 - rcm0) ...
