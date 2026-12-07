@@ -1,0 +1,78 @@
+name: Redesign (MATLAB)
+
+# Re-runs the full design (trim -> linearize -> H-infinity and LPV synthesis,
+# GTM_DesignSim/gtm_design/lpv_design.m) with the current code and compares it
+# with the saved December 2022 design in data/. Manual only: it takes 15-25
+# minutes per case. Results are uploaded as artifacts; nothing is committed.
+# The December 2026 run and its numbers: docs/VERIFICATION.md, section 4.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  redesign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        # tip_x: x shift of the wing tips in the mass model. tan_sweep is the
+        # papers' equation (current code); tan_dihedral is the 2022 code.
+        tip_x: [tan_sweep, tan_dihedral]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use the 2022 tip x shift (tan of dihedral)
+        if: matrix.tip_x == 'tan_dihedral'
+        run: |
+          cd GTM_DesignSim/gtm_design
+          sed -i 's|\[b\*tan(Lambda)/8;|[b*tan(Gamma)/8;|' mfiles/morphing_effect.m gtm_design.mdl
+          grep -c 'b\*tan(Gamma)/8;' mfiles/morphing_effect.m gtm_design.mdl
+
+      - name: Keep the saved design for comparison
+        run: |
+          mkdir -p redesign
+          cp GTM_DesignSim/gtm_design/data/lpv_design_result.mat redesign/saved_lpv_design_result.mat
+          cp GTM_DesignSim/gtm_design/data/lpv_design_prep.mat redesign/saved_lpv_design_prep.mat
+
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2024b
+          products: >
+            Simulink
+            Control_System_Toolbox
+            Robust_Control_Toolbox
+            Aerospace_Toolbox
+            Aerospace_Blockset
+            UAV_Toolbox
+            Robotics_System_Toolbox
+          cache: true
+
+      - name: Run lpv_design.m and compare with the saved design
+        uses: matlab-actions/run-command@v3
+        with:
+          command: |
+            cd('GTM_DesignSim/gtm_design');
+            rng(0);
+            disp(datetime('now'));
+            lpv_design;  % starts with clear all, so no timing variable survives it
+            disp(datetime('now'));
+            addpath(fullfile(pwd, '..', '..', 'verification', 'matlab'));
+            summarize_redesign(fullfile('..', '..', 'redesign', 'saved_lpv_design_result.mat'), ...
+                fullfile('data', 'lpv_design_result.mat'), fullfile('..', '..', 'redesign', 'summary.json'));
+
+      - name: Collect results
+        if: always()
+        run: |
+          cp GTM_DesignSim/gtm_design/data/lpv_design_result.mat redesign/new_lpv_design_result.mat || true
+          cp GTM_DesignSim/gtm_design/data/lpv_design_prep.mat redesign/new_lpv_design_prep.mat || true
+          ls -la redesign
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redesign-${{ matrix.tip_x }}
+          path: redesign/

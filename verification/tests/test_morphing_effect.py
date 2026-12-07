@@ -34,9 +34,33 @@ def test_published_model_had_a_constant_inertia_offset():
     offset = np.array([S[0, 0], S[1, 1], S[2, 2], -S[0, 2], -S[1, 2], -S[0, 1]])
     for eta in [(0, 0), (-25, -25), (-25, 0)]:
         old, _ = morph.morphing_effect(*eta, corrected=False)
-        new, _ = morph.morphing_effect(*eta, corrected=True)
+        new, _ = morph.morphing_effect(*eta, corrected=True, x_angle=morph.DIHEDRAL)  # same tip geometry
         np.testing.assert_allclose(old - new, offset, atol=1e-12)
     assert offset[1] / morph.INERTIA0[1] == pytest.approx(2.46e-4, rel=1e-2)
+
+
+def test_tip_x_shift_follows_the_sweep():
+    """The papers (Eq. (24) of the Sensors 2023 paper, Eq. (3.24) of the
+    dissertation) move each tip along the swept wing: x shift b*tan(sweep)/8 per
+    25 %. The 2022 code used tan(dihedral), so at full retraction of one tip the
+    CG moved about 0.6 % MAC less in x."""
+    mm = morph.mass_model()
+    _, new = morph.morphing_effect(-25, 0, corrected=True)
+    _, old = morph.morphing_effect(-25, 0, corrected=False)
+    expected = (mm.ml / mm.m) * morph.SPAN / 8 * (np.tan(morph.SWEEP) - np.tan(morph.DIHEDRAL))
+    assert new[0] - old[0] == pytest.approx(expected, rel=1e-12)
+    assert (new[0] - old[0]) / morph.CBAR == pytest.approx(0.0060, abs=2e-4)
+    np.testing.assert_array_equal(new[1:], old[1:])
+
+
+def test_quoted_cg_travel_comes_from_the_2022_code():
+    """Both papers quote a fore-aft CM travel of 'up to 0.23 % MAC' (nominal
+    static margin 3.01 % MAC). That is what the 2022 code gives at full symmetric
+    retraction; their own tip equation gives 1.42 % MAC, forward."""
+    _, old = morph.morphing_effect(-25, -25, corrected=False)
+    _, new = morph.morphing_effect(-25, -25, corrected=True)
+    assert 100 * old[0] / morph.CBAR == pytest.approx(0.23, abs=5e-3)
+    assert 100 * new[0] / morph.CBAR == pytest.approx(1.42, abs=5e-3)
 
 
 def test_wing_tip_data_note():

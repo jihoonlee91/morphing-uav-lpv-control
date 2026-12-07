@@ -6582,8 +6582,8 @@ ml = -ddm;
 mr = ml;
 mb = m-ml-mr;
 
-drl = -(etal/25)*[b*tan(Gamma)/8;  b/8; b*tan(Gamma)/(8*cos(Lambda))]; % 3 by 1 
-drr = -(etar/25)*[b*tan(Gamma)/8; -b/8; b*tan(Gamma)/(8*cos(Lambda))]; % 3 by 1
+drl = -(etal/25)*[b*tan(Lambda)/8;  b/8; b*tan(Gamma)/(8*cos(Lambda))]; % 3 by 1 (x: sweep, as in the paper)
+drr = -(etar/25)*[b*tan(Lambda)/8; -b/8; b*tan(Gamma)/(8*cos(Lambda))]; % 3 by 1
 drcm = (ml/m)*drl+(mr/m)*drr;
 dCG = drcm;
 rcm = rcmbar+drcm;
