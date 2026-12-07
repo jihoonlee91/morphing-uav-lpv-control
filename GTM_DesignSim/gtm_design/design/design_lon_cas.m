@@ -9,7 +9,7 @@ Wr = blkdiag(W_r_an);
 % ideal response
 omega_an = 2.5;
 zeta_an = .8;
-W_m_an  = omega_an^2/(s^2+2*zeta_an*omega_an*s+omega_an^2); % ideal an model (1st-order system)
+W_m_an  = omega_an^2/(s^2+2*zeta_an*omega_an*s+omega_an^2); % ideal an model (2nd-order system)
 Wm = blkdiag(W_m_an); % ideal response
 
 % sensor measurement noise

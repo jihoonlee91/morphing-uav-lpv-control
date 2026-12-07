@@ -1,7 +1,7 @@
 set(0,'DefaultLineLineWidth',1)
 tlim = 6;
 
-%% auto_lon_step_tas_state
+%% cas_lon_step
 figure('units','centimeters','position',[0 6 20 16]);
 for i = 1:num_sas
 for j = 1:num_alt
@@ -28,7 +28,7 @@ end
 
 subplot(4,1,1), xlabel('Time [sec]'), ylabel('Angle of attack [deg]'), legend('LPV','H_\infty','location','northeast'), grid on, grid minor, xlim tight, ylim padded
 subplot(4,1,2), xlabel('Time [sec]'), ylabel('Pitch rate [deg/s]'), legend('LPV','H_\infty','location','northeast'), grid on, grid minor, xlim tight, ylim padded
-subplot(4,1,3), xlabel('Time [sec]'), ylabel('Normal acceleration [kt]'), legend('LPV','H_\infty','Model','location','southeast'), grid on, grid minor, xlim tight, ylim padded
+subplot(4,1,3), xlabel('Time [sec]'), ylabel('Normal acceleration [g]'), legend('LPV','H_\infty','Model','location','southeast'), grid on, grid minor, xlim tight, ylim padded
 subplot(4,1,4), xlabel('Time [sec]'), ylabel('Elevator [deg]'), legend('LPV','H_\infty','location','southeast'), grid on, grid minor, xlim tight, ylim padded
 
 exportgraphics(gcf,'figure/cas_lon_step.png','resolution',600)
