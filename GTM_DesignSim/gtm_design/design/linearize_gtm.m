@@ -24,8 +24,11 @@ for i = 1:num_sas
     Dlon2 = [0; 0; londyn.B(2,1)*tas0*knots2fps];
 
     % eliminate roll angle dynamics
-    Alat3 = latdyn.A(1:3,1:3); % x = bet [rad], p [rad/s], r [rad/s] 
-    Blat3 = [latdyn.B(1:3,1:2) (latdyn.B(1:3,4)-latdyn.B(1:3,3))/2]; % u = dela [deg], delr [deg], etaa [%]
+    % latdyn inputs (linmodel): aileron [deg], rudder [deg], left span etal [%], right span etar [%].
+    % The Morphing Mixer in gtm_design commands etal = etas - etaa and etar = etas + etaa,
+    % so the asymmetric-morphing column is d(xdot)/d(etaa) = B(:,etar) - B(:,etal).
+    Alat3 = latdyn.A(1:3,1:3); % x = bet [rad], p [rad/s], r [rad/s]
+    Blat3 = [latdyn.B(1:3,1:2) latdyn.B(1:3,4)-latdyn.B(1:3,3)]; % u = dela [deg], delr [deg], etaa [%]
     Clat3 = eye(3); % y = x;
     Dlat3 = 0;
     
@@ -40,8 +43,8 @@ for i = 1:num_sas
     Dlon5 = 0;
 
     % modify input
-    Alat4 = latdyn.A; % x = bet [rad], p [rad/s], r [rad/s], phi [deg]
-    Blat4 = [latdyn.B(:,1:2) (latdyn.B(:,4)-latdyn.B(:,3))/2]; % u = dela [deg], delr [deg], etaa [%]
+    Alat4 = latdyn.A; % x = bet [rad], p [rad/s], r [rad/s], phi [rad]
+    Blat4 = [latdyn.B(:,1:2) latdyn.B(:,4)-latdyn.B(:,3)]; % u = dela [deg], delr [deg], etaa [%]
     Clat4 = eye(4); % y = x
     Dlat4 = 0;
     

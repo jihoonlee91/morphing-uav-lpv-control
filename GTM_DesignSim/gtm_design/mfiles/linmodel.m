@@ -14,7 +14,8 @@ function [sys,londyn,latdyn] = linmodel(MWS,vabflag,use_all_inputs,Ts)
 % Outputs:
 %   sys    - 6dof system with control surface inputs/state outputs
 %   londyn - Approximate (4th order) longitudinal dynamics
-%   latdyn - Approximate (4th order) lateral dynamics
+%   latdyn - Approximate (4th order) lateral dynamics; with use_all_inputs=0
+%            its inputs are aileron, rudder, left and right span morphing
 %
 
 % d.e.cox@larc.nasa.gov
@@ -52,8 +53,11 @@ dirtyflag =get_param('gtm_design','Dirty');
 inlineflag=get_param('gtm_design','InlineParams');
 set_param('gtm_design','InlineParams','off');
 
-% Grab state names
-[tmp1,tmp2,Statename]=gtm_design;
+% Grab state names. Calling the model with no arguments no longer returns
+% [sizes,x0,StateNames] in recent MATLAB releases (R2024b: "Too many output
+% arguments"), so compile and terminate it explicitly, as trimgtm.m does.
+[tmp1,tmp2,Statename]=gtm_design([],[],[],'compile');
+gtm_design([],[],[],'term');
 
 % Get index for Equations of Motion states
 EOM =find(strcmp(Statename,['gtm_design/GTM_T2/EOM/Integrator'])==1);
@@ -139,9 +143,15 @@ else
 
   % Keep the inputs using indices for a subset of control surface inputs
 
-  % Model inputs are: elevator, aileron, rudder, LSpoiler, RSpoiler, 
-  %                   Flap, Stab, LThrottle, RThrottle
-  % 
+  % Model inputs are: elevator, aileron, rudder, LSpoiler, RSpoiler,
+  %                   Flap, Stab, LThrottle, RThrottle, LMorph, RMorph
+  %
+  % In this morphing version of gtm_design the outboard-flap slots of the
+  % surface vector carry the wing-span commands: FlapsLOB (input 14) is the
+  % left span eta_l [%] and FlapsROB (input 16) the right span eta_r [%]
+  % (they drive the Flaps aero block and the MorphingEffects mass block).
+  % They are kept as separate inputs instead of being lumped into 'Flaps'.
+  %
   % Reduce/group the full set of control surfaces into the subsets:
   %
   sys.b(:,1) = sys.b(:,1)  + sys.b(:,2) + sys.b(:,3) + sys.b(:,4);    %1 elev
@@ -149,30 +159,35 @@ else
   sys.b(:,3) = sys.b(:,7)  + sys.b(:,8);                              %3 rud
   sys.b(:,4) = sys.b(:,9)  + sys.b(:,10);                             %4 Lspoil
   sys.b(:,5) = sys.b(:,11) + sys.b(:,12);                             %5 Rspoil
-  sys.b(:,6) = sys.b(:,13) + sys.b(:,14) + sys.b(:,15) + sys.b(:,16); %6 flap
+  sys.b(:,6) = sys.b(:,13) + sys.b(:,15);                             %6 flap (inboard)
   sys.b(:,7) = sys.b(:,17);                                           %7 stab
   sys.b(:,8) = sys.b(:,18);                                           %8 Lthrot
   sys.b(:,9) = sys.b(:,19);                                           %9 Rthrot
+  sys.b(:,10) = sys.b(:,14);                                          %10 Lmorph
+  sys.b(:,11) = sys.b(:,16);                                          %11 Rmorph
 
-  sys.d(:,1) = sys.d(:,1)  + sys.d(:,2) + sys.d(:,3) + sys.d(:,4);    %1 elev  
-  sys.d(:,2) = sys.d(:,5)  + sys.d(:,6);			      %2 ail   
-  sys.d(:,3) = sys.d(:,7)  + sys.d(:,8);			      %3 rud   
+  sys.d(:,1) = sys.d(:,1)  + sys.d(:,2) + sys.d(:,3) + sys.d(:,4);    %1 elev
+  sys.d(:,2) = sys.d(:,5)  + sys.d(:,6);			      %2 ail
+  sys.d(:,3) = sys.d(:,7)  + sys.d(:,8);			      %3 rud
   sys.d(:,4) = sys.d(:,9)  + sys.d(:,10);			      %4 Lspoil
   sys.d(:,5) = sys.d(:,11) + sys.d(:,12);			      %5 Rspoil
-  sys.d(:,6) = sys.d(:,13) + sys.d(:,14) + sys.d(:,15) + sys.d(:,16); %6 flap  
-  sys.d(:,7) = sys.d(:,17);					      %7 stab  
+  sys.d(:,6) = sys.d(:,13) + sys.d(:,15);                             %6 flap (inboard)
+  sys.d(:,7) = sys.d(:,17);					      %7 stab
   sys.d(:,8) = sys.d(:,18);					      %8 Lthrot
   sys.d(:,9) = sys.d(:,19);					      %9 Rthrot
+  sys.d(:,10) = sys.d(:,14);                                          %10 Lmorph
+  sys.d(:,11) = sys.d(:,16);                                          %11 Rmorph
 
   Ilon=[1 4 5 8 9];    % inputs to keep: elev, spoilers, throttle
-  Ilat=[2 3 4 5];      % inputs to keep: aileron, rudder, spoilers
+  Ilat=[2 3 10 11];    % inputs to keep: aileron, rudder, left/right span morphing
 
-  sys(:,10:19) = []; % Remove the unused inputs
-  
+  sys(:,12:19) = []; % Remove the unused inputs
+
   Inames={'Elevator',  'Aileron','Rudder',... % 1 2 3
           'L Spoiler', 'R Spoiler',       ... % 4 5
           'Flaps',     'Stabilizer',      ... % 6 7
-          'L Throttle','R Throttle'};         % 8-9
+          'L Throttle','R Throttle',      ... % 8 9
+          'L Morph',   'R Morph'};            % 10 11
 
   set(sys,'Inputname',Inames);
 

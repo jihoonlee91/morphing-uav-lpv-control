@@ -1,7 +1,7 @@
 % actuator model
-P_a_ail = 2*pi*5/(s+2*pi*5); % Bandwidth 5 Hz and 5+10 ms time delay
-P_a_rud = 2*pi*5/(s+2*pi*5); % Bandwidth 5 Hz and 5+10 ms time delay
-P_a_mor = 2*pi*0.5/(s+2*pi*0.5); % Bandwidth 5 Hz and 5+10 ms time delay
+P_a_ail = 2*pi*5/(s+2*pi*5); % first-order actuator, bandwidth 5 Hz
+P_a_rud = 2*pi*5/(s+2*pi*5); % first-order actuator, bandwidth 5 Hz
+P_a_mor = 2*pi*0.5/(s+2*pi*0.5); % first-order span actuator, bandwidth 0.5 Hz
 Pa = blkdiag(P_a_ail,P_a_rud,P_a_mor);
 
 % maximum expected command
@@ -28,7 +28,7 @@ Wn = blkdiag(W_n_bet,W_n_p,W_n_r,W_n_phi);
 % control weight
 W_c_ail = (s/.1+1)/(s/120+1)*0.0001; % [deg]
 W_c_rud = (s/.1+1)/(s/120+1)*0.0005; % [deg]
-W_c_mor = (s/.1+1)/(s/120+1)*0.01; % [deg]
+W_c_mor = (s/.1+1)/(s/120+1)*0.01; % [%]
 Wc = blkdiag(W_c_ail,W_c_rud,W_c_mor);
 
 % performance weight
@@ -37,6 +37,7 @@ W_p_phi = (s/120+1)/(s/0.003+1)/(W_n_phi*2);
 Wp = blkdiag(W_p_bet,W_p_phi);
 
 % time delay
+TD30ms = pade(exp(-30e-3*s),1);
 TD70ms = pade(exp(-70e-3*s),1);
 Td = blkdiag(TD30ms,TD30ms,TD30ms,TD70ms);
 

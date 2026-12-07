@@ -1,0 +1,53 @@
+name: Verification
+
+# Checks that need no MATLAB license: a first-principles re-check of the
+# saved LPV/H-infinity design (Python) and the MATLAB-language helpers (GNU Octave).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python re-check of the saved design
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r verification/requirements.txt
+
+      - name: Run tests
+        run: .venv/bin/python -m pytest verification -v
+
+      - name: Regenerate the README figures
+        run: .venv/bin/python verification/scripts/make_figures.py --out figures
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: figures
+          path: figures/
+
+  octave:
+    name: GNU Octave tests of the MATLAB helpers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install GNU Octave
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends octave
+
+      - name: Run tests
+        run: octave-cli --no-gui verification/octave/run_tests.m
